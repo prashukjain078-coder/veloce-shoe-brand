@@ -46,4 +46,4 @@ shoe-brand/
 
 ## Open directly
 
-[add link here]
+(https://prashukjain078-coder.github.io/veloce-shoe-brand/)
