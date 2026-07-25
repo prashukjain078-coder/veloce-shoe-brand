@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VELOCE — Engineered for Velocity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0a0a;
+    --bg-elevated:#111111;
+    --surface:#161616;
+    --surface-2:#1c1c1c;
+    --border:#2a2a2a;
+    --border-soft:#202020;
+    --text:#f2f2ef;
+    --text-dim:#9a9a94;
+    --text-faint:#5c5c58;
+    --accent:#baff29;
+    --accent-dim:#8fd11f;
+    --accent-glow:rgba(186,255,41,0.18);
+    --radius:2px;
+    --ease:cubic-bezier(.16,1,.3,1);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{background:var(--bg);}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    overflow-x:hidden;
+    cursor:default;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:var(--accent);color:#0a0a0a;}
+  a{color:inherit;text-decoration:none;}
+  .mono{font-family:'JetBrains Mono',monospace;}
+  .display{font-family:'Space Grotesk',sans-serif;}
+  img{display:block;max-width:100%;}
+
+  /* ---------- layout scaffolding ---------- */
+  .wrap{max-width:1360px;margin:0 auto;padding:0 48px;}
+  section, footer, header{position:relative;z-index:2;}
+
+  /* ---------- 3D canvas layer ---------- */
+  #shoe-canvas{
+    position:fixed;
+    inset:0;
+    width:100%;
+    height:100%;
+    z-index:1;
+    pointer-events:none;
+    opacity:0;
+    transition:opacity 1s var(--ease);
+  }
+  #shoe-canvas.ready{opacity:1;}
+  #shoe-canvas.interactive{pointer-events:auto;cursor:grab;}
+  #shoe-canvas.interactive.dragging{cursor:grabbing;}
+
+  /* ---------- preloader ---------- */
+  #preloader{
+    position:fixed;inset:0;z-index:200;
+    background:var(--bg);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+    transition:opacity .8s var(--ease), visibility .8s var(--ease);
+  }
+  #preloader.hidden{opacity:0;visibility:hidden;pointer-events:none;}
+  .pre-mark{font-size:13px;letter-spacing:.3em;color:var(--text-dim);text-transform:uppercase;}
+  .pre-bar{width:220px;height:1px;background:var(--border);position:relative;overflow:hidden;}
+  .pre-bar-fill{position:absolute;left:0;top:0;height:100%;width:0%;background:var(--accent);box-shadow:0 0 12px var(--accent-glow);}
+  .pre-pct{font-size:11px;color:var(--text-faint);letter-spacing:.15em;}
+
+  /* ---------- nav ---------- */
+  header{
+    position:fixed;top:0;left:0;right:0;z-index:100;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:26px 48px;
+    mix-blend-mode:difference;
+  }
+  .logo{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:19px;letter-spacing:.02em;}
+  .logo span{color:var(--accent);mix-blend-mode:normal;}
+  nav ul{display:flex;gap:40px;list-style:none;}
+  nav a{font-size:13px;text-transform:uppercase;letter-spacing:.12em;color:var(--text);position:relative;padding-bottom:4px;}
+  nav a::after{content:'';position:absolute;left:0;bottom:0;width:0;height:1px;background:var(--text);transition:width .4s var(--ease);}
+  nav a:hover::after{width:100%;}
+  .nav-cta{border:1px solid var(--text);padding:9px 20px;font-size:12px;text-transform:uppercase;letter-spacing:.12em;}
+  @media(max-width:860px){ nav ul{display:none;} }
+
+  /* ---------- hero ---------- */
+  .hero{
+    min-height:100vh;
+    display:flex;flex-direction:column;justify-content:flex-end;
+    padding:140px 48px 0;
+    position:relative;
+  }
+  .hero-eyebrow{
+    display:flex;align-items:center;gap:10px;
+    font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--text-dim);
+    margin-bottom:28px;
+  }
+  .hero-eyebrow .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);}
+  .hero h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:clamp(52px,9vw,138px);
+    line-height:.92;
+    letter-spacing:-.02em;
+    max-width:1180px;
+  }
+  .hero h1 .line{overflow:hidden;display:block;}
+  .hero h1 .line span{display:block;transform:translateY(110%);}
+  .hero h1 .accent-word{color:var(--accent);font-style:italic;}
+  .hero-sub{
+    display:flex;justify-content:space-between;align-items:flex-end;
+    margin-top:48px;padding-bottom:64px;
+    border-top:1px solid var(--border-soft);
+    padding-top:32px;
+    gap:40px;flex-wrap:wrap;
+  }
+  .hero-desc{max-width:380px;font-size:15px;line-height:1.6;color:var(--text-dim);}
+  .hero-stats{display:flex;gap:56px;}
+  .stat{display:flex;flex-direction:column;gap:6px;}
+  .stat-num{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:34px;}
+  .stat-num .unit{font-size:16px;color:var(--accent);}
+  .stat-label{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-faint);}
+  .scroll-cue{
+    position:absolute;bottom:24px;right:48px;
+    display:flex;flex-direction:column;align-items:center;gap:10px;
+    font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--text-faint);
+  }
+  .scroll-cue .line{width:1px;height:40px;background:var(--border);position:relative;overflow:hidden;}
+  .scroll-cue .line::after{content:'';position:absolute;top:-40px;left:0;width:100%;height:40%;background:var(--accent);animation:cue 1.8s ease-in-out infinite;}
+  @keyframes cue{0%{top:-40%;}100%{top:100%;}}
+
+  /* ---------- marquee ---------- */
+  .marquee-strip{
+    border-top:1px solid var(--border-soft);border-bottom:1px solid var(--border-soft);
+    padding:22px 0;overflow:hidden;white-space:nowrap;background:var(--bg-elevated);
+    position:relative;z-index:10;
+  }
+  .marquee-track{display:inline-flex;animation:marquee 28s linear infinite;}
+  .marquee-track span{
+    font-family:'Space Grotesk',sans-serif;font-size:15px;text-transform:uppercase;letter-spacing:.1em;
+    color:var(--text-faint);padding:0 32px;display:inline-flex;align-items:center;gap:32px;
+  }
+  .marquee-track span::after{content:'—';color:var(--accent);}
+  @keyframes marquee{from{transform:translateX(0);}to{transform:translateX(-50%);}}
+
+  /* ---------- features ---------- */
+  .features{padding:160px 0 120px;}
+  .section-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:64px;gap:32px;flex-wrap:wrap;}
+  .section-eyebrow{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin-bottom:14px;}
+  .section-title{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:clamp(28px,3.4vw,44px);max-width:640px;line-height:1.1;}
+  .section-note{max-width:280px;font-size:14px;color:var(--text-dim);line-height:1.6;}
+  .feature-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border-soft);border:1px solid var(--border-soft);}
+  .feature-card{
+    background:var(--bg);padding:36px 28px;min-height:260px;
+    display:flex;flex-direction:column;justify-content:space-between;
+    transition:background .4s var(--ease);
+  }
+  .feature-card:hover{background:var(--surface);}
+  .feature-num{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-faint);}
+  .feature-icon{width:34px;height:34px;margin:20px 0;}
+  .feature-card h3{font-family:'Space Grotesk',sans-serif;font-size:19px;font-weight:600;margin-bottom:10px;}
+  .feature-card p{font-size:13.5px;color:var(--text-dim);line-height:1.6;}
+  @media(max-width:960px){.feature-grid{grid-template-columns:repeat(2,1fr);}}
+  @media(max-width:600px){.feature-grid{grid-template-columns:1fr;}}
+
+  /* ---------- scrollytelling / tech section ---------- */
+  .tech-story{position:relative;}
+  .tech-pin{height:300vh;position:relative;}
+  .tech-viewport{
+    position:sticky;top:0;height:100vh;
+    display:flex;align-items:center;
+    overflow:hidden;
+  }
+  .tech-content{width:100%;}
+  .tech-steps{position:relative;z-index:20;}
+  .tech-step{
+    position:absolute;top:50%;left:48px;transform:translateY(-50%);
+    max-width:420px;opacity:0;transition:opacity .5s ease;
+    pointer-events:none;
+  }
+  .tech-step.active{opacity:1;}
+  .tech-step .step-idx{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--accent);margin-bottom:18px;display:block;}
+  .tech-step h3{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:clamp(26px,3vw,40px);line-height:1.15;margin-bottom:18px;}
+  .tech-step p{font-size:14.5px;color:var(--text-dim);line-height:1.7;max-width:360px;}
+  .tech-progress{
+    position:absolute;bottom:56px;left:48px;right:48px;z-index:20;
+    display:flex;gap:8px;
+  }
+  .tech-progress .bar{flex:1;height:2px;background:var(--border);position:relative;overflow:hidden;}
+  .tech-progress .bar i{position:absolute;left:0;top:0;height:100%;width:0%;background:var(--accent);}
+
+  /* ---------- configurator ---------- */
+  .configurator{padding:120px 0 160px;position:relative;}
+  .config-grid{display:grid;grid-template-columns:1fr 420px;gap:80px;align-items:center;}
+  .config-stage{height:560px;position:relative;border:1px solid var(--border-soft);background:radial-gradient(circle at 50% 60%, var(--surface) 0%, var(--bg) 70%);}
+  .config-stage .stage-tag{position:absolute;top:20px;left:20px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-faint);letter-spacing:.1em;}
+  .config-stage .stage-hint{position:absolute;bottom:20px;left:20px;font-size:11px;color:var(--text-faint);letter-spacing:.08em;text-transform:uppercase;display:flex;align-items:center;gap:8px;}
+  .config-panel h2{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:clamp(28px,3vw,38px);margin-bottom:16px;line-height:1.15;}
+  .config-panel p{font-size:14.5px;color:var(--text-dim);line-height:1.7;margin-bottom:36px;max-width:380px;}
+  .colorways{display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--border-soft);}
+  .colorway-btn{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:18px 4px;border-bottom:1px solid var(--border-soft);
+    background:none;border-left:none;border-right:none;border-top:none;
+    cursor:pointer;font-family:'Inter',sans-serif;color:var(--text);width:100%;
+    transition:padding-left .3s var(--ease);
+  }
+  .colorway-btn:hover{padding-left:12px;}
+  .colorway-btn.active{padding-left:12px;color:var(--accent);}
+  .cw-left{display:flex;align-items:center;gap:14px;}
+  .cw-swatch{width:16px;height:16px;border-radius:50%;border:1px solid var(--border);}
+  .cw-name{font-size:15px;font-weight:500;letter-spacing:.02em;}
+  .cw-idx{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-faint);}
+  @media(max-width:960px){.config-grid{grid-template-columns:1fr;}.config-stage{height:420px;}}
+
+  /* ---------- collection ---------- */
+  .collection{padding:120px 0;}
+  .collection-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:var(--border-soft);border:1px solid var(--border-soft);margin-top:64px;}
+  .collection-card{background:var(--bg);position:relative;overflow:hidden;aspect-ratio:3/4;}
+  .collection-card img{width:100%;height:100%;object-fit:cover;transition:transform .8s var(--ease);filter:grayscale(.15) contrast(1.05);}
+  .collection-card:hover img{transform:scale(1.06);}
+  .collection-meta{
+    position:absolute;left:0;right:0;bottom:0;padding:24px;
+    display:flex;justify-content:space-between;align-items:flex-end;
+    background:linear-gradient(to top, rgba(0,0,0,.75), transparent);
+  }
+  .collection-meta h4{font-family:'Space Grotesk',sans-serif;font-size:19px;font-weight:600;}
+  .collection-meta span{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent);}
+  @media(max-width:900px){.collection-grid{grid-template-columns:1fr;}}
+
+  /* ---------- quote ---------- */
+  .quote-section{padding:160px 0;text-align:center;}
+  .quote{
+    font-family:'Space Grotesk',sans-serif;font-weight:500;font-style:italic;
+    font-size:clamp(26px,4vw,52px);line-height:1.35;max-width:920px;margin:0 auto;
+  }
+  .quote .w{opacity:.15;transition:opacity .05s;}
+  .quote-attr{margin-top:36px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-faint);}
+
+  /* ---------- CTA ---------- */
+  .cta{
+    margin:0 48px 40px;padding:100px 64px;
+    border:1px solid var(--border-soft);
+    display:flex;justify-content:space-between;align-items:center;gap:40px;flex-wrap:wrap;
+    position:relative;overflow:hidden;
+  }
+  .cta::before{
+    content:'';position:absolute;inset:0;
+    background:radial-gradient(circle at 85% 30%, var(--accent-glow), transparent 60%);
+    pointer-events:none;
+  }
+  .cta h2{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:clamp(32px,4vw,56px);max-width:600px;line-height:1.1;}
+  .cta-btn{
+    display:inline-flex;align-items:center;gap:12px;
+    background:var(--accent);color:#0a0a0a;padding:18px 34px;
+    font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:15px;
+    white-space:nowrap;transition:transform .3s var(--ease);
+  }
+  .cta-btn:hover{transform:translateY(-3px);}
+
+  /* ---------- footer ---------- */
+  footer{padding:64px 48px 40px;border-top:1px solid var(--border-soft);}
+  .footer-top{display:flex;justify-content:space-between;flex-wrap:wrap;gap:48px;margin-bottom:80px;}
+  .footer-cols{display:flex;gap:80px;flex-wrap:wrap;}
+  .footer-col h5{font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--text-faint);margin-bottom:18px;}
+  .footer-col a{display:block;font-size:14px;color:var(--text-dim);margin-bottom:12px;transition:color .3s;}
+  .footer-col a:hover{color:var(--text);}
+  .footer-bottom{display:flex;justify-content:space-between;font-size:12px;color:var(--text-faint);flex-wrap:wrap;gap:12px;}
+
+  /* ---------- reveal utility ---------- */
+  .reveal{opacity:0;transform:translateY(28px);}
+
+  @media(max-width:640px){
+    .wrap{padding:0 22px;}
+    header{padding:20px 22px;}
+    .hero{padding:120px 22px 0;}
+    .cta{margin:0 22px 24px;padding:56px 28px;}
+    footer{padding:48px 22px 30px;}
+    .tech-step{left:22px;max-width:88%;}
+    .tech-progress{left:22px;right:22px;}
+  }
+</style>
+</head>
+<body>
+
+<div id="preloader">
+  <div class="pre-mark mono">VELOCE</div>
+  <div class="pre-bar"><div class="pre-bar-fill" id="pre-fill"></div></div>
+  <div class="pre-pct mono" id="pre-pct">LOADING MODEL — 0%</div>
+</div>
+
+<canvas id="shoe-canvas"></canvas>
+
+<header>
+  <div class="logo">VEL<span>O</span>CE</div>
+  <nav><ul>
+    <li><a href="#tech">Technology</a></li>
+    <li><a href="#configurator">Configurator</a></li>
+    <li><a href="#collection">Collection</a></li>
+  </ul></nav>
+  <a href="#collection" class="nav-cta">Shop Now</a>
+</header>
+
+<main>
+
+  <section class="hero">
+    <div class="hero-eyebrow"><span class="dot"></span> FW26 COLLECTION — VOL. 01</div>
+    <h1 class="display">
+      <span class="line"><span>ENGINEERED</span></span>
+      <span class="line"><span>FOR <span class="accent-word">VELOCITY</span></span></span>
+    </h1>
+    <div class="hero-sub wrap" style="padding-left:0;padding-right:0;max-width:1180px;margin-left:0;">
+      <p class="hero-desc">A running shoe built from a single question: what happens when every gram is fought for. Reactive foam, a woven upper, zero excess.</p>
+      <div class="hero-stats">
+        <div class="stat"><div class="stat-num">182<span class="unit">g</span></div><div class="stat-label">Weight</div></div>
+        <div class="stat"><div class="stat-num">38<span class="unit">mm</span></div><div class="stat-label">Stack Height</div></div>
+        <div class="stat"><div class="stat-num">1<span class="unit">of 3</span></div><div class="stat-label">Colorways</div></div>
+      </div>
+    </div>
+    <div class="scroll-cue">SCROLL<div class="line"></div></div>
+  </section>
+
+  <div class="marquee-strip">
+    <div class="marquee-track">
+      <span>REACTIVE FOAM CORE</span><span>WOVEN MONO-UPPER</span><span>CARBON PLATE</span><span>182G FLYWEIGHT</span>
+      <span>REACTIVE FOAM CORE</span><span>WOVEN MONO-UPPER</span><span>CARBON PLATE</span><span>182G FLYWEIGHT</span>
+    </div>
+  </div>
+
+  <section class="features">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div>
+          <div class="section-eyebrow">— Built Different</div>
+          <h2 class="section-title">Four decisions that separate a shoe from a tool.</h2>
+        </div>
+        <p class="section-note">Every material was chosen against a stopwatch, not a mood board.</p>
+      </div>
+    </div>
+    <div class="feature-grid">
+      <div class="feature-card reveal">
+        <span class="feature-num mono">01</span>
+        <div class="feature-icon"><svg viewBox="0 0 34 34" fill="none"><path d="M4 26L14 8L20 20L24 12L30 26" stroke="#baff29" stroke-width="1.6"/></svg></div>
+        <h3>Reactive Core</h3>
+        <p>A dual-density foam that stores energy on impact and releases it through the toe-off.</p>
+      </div>
+      <div class="feature-card reveal">
+        <span class="feature-num mono">02</span>
+        <div class="feature-icon"><svg viewBox="0 0 34 34" fill="none"><rect x="6" y="6" width="22" height="22" stroke="#baff29" stroke-width="1.6"/><path d="M6 15H28M15 6V28" stroke="#baff29" stroke-width="1.2"/></svg></div>
+        <h3>Woven Upper</h3>
+        <p>A single continuous knit, engineered zone by zone for hold, stretch, and airflow.</p>
+      </div>
+      <div class="feature-card reveal">
+        <span class="feature-num mono">03</span>
+        <div class="feature-icon"><svg viewBox="0 0 34 34" fill="none"><path d="M6 24C6 24 12 8 17 8C22 8 28 24 28 24" stroke="#baff29" stroke-width="1.6"/></svg></div>
+        <h3>Carbon Plate</h3>
+        <p>A full-length curved plate tuned to snap the foot forward without stealing control.</p>
+      </div>
+      <div class="feature-card reveal">
+        <span class="feature-num mono">04</span>
+        <div class="feature-icon"><svg viewBox="0 0 34 34" fill="none"><circle cx="17" cy="17" r="11" stroke="#baff29" stroke-width="1.6"/><path d="M17 10V17L22 20" stroke="#baff29" stroke-width="1.4"/></svg></div>
+        <h3>182g Flyweight</h3>
+        <p>Every seam, eyelet and layer was audited in grams before it earned a place in the build.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="tech-story" id="tech">
+    <div class="tech-pin">
+      <div class="tech-viewport">
+        <div class="tech-content wrap">
+          <div class="tech-steps">
+            <div class="tech-step active" data-step="0">
+              <span class="step-idx mono">01 — GEOMETRY</span>
+              <h3>Every curve was pulled from motion capture, not a sketch.</h3>
+              <p>The last was modeled from thousands of mid-stride foot scans, then refined until the shoe disappeared underfoot.</p>
+            </div>
+            <div class="tech-step" data-step="1">
+              <span class="step-idx mono">02 — LAYUP</span>
+              <h3>The plate and foam are tuned as one moving system.</h3>
+              <p>Stiffness is layered zone-by-zone, so energy return peaks exactly where the foot leaves the ground.</p>
+            </div>
+            <div class="tech-step" data-step="2">
+              <span class="step-idx mono">03 — FINISH</span>
+              <h3>What's left is the shoe — nothing added for show.</h3>
+              <p>Scroll into the configurator below to rotate the final build and switch it across three colorways.</p>
+            </div>
+          </div>
+        </div>
+        <div class="tech-progress wrap" style="padding:0;">
+          <div class="bar"><i data-bar="0"></i></div>
+          <div class="bar"><i data-bar="1"></i></div>
+          <div class="bar"><i data-bar="2"></i></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="configurator" id="configurator">
+    <div class="wrap">
+      <div class="config-grid">
+        <div class="config-stage">
+          <span class="stage-tag mono">FIG. 01 — LIVE MODEL</span>
+          <span class="stage-hint">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M8 12H16M8 12L11 9M8 12L11 15M16 12L13 9M16 12L13 15" stroke="#5c5c58" stroke-width="1.5"/></svg>
+            Drag to rotate
+          </span>
+        </div>
+        <div class="config-panel reveal">
+          <div class="section-eyebrow">— Configurator</div>
+          <h2>Three builds. One silhouette.</h2>
+          <p>Every colorway shares the same last, plate and foam — only the upper's material story changes. Pick one to see it applied to the live model.</p>
+          <div class="colorways" id="colorway-list">
+            <button class="colorway-btn active" data-variant="Midnight">
+              <div class="cw-left"><span class="cw-swatch" style="background:#1c1c22;"></span><span class="cw-name">Midnight</span></div>
+              <span class="cw-idx mono">01</span>
+            </button>
+            <button class="colorway-btn" data-variant="Beach">
+              <div class="cw-left"><span class="cw-swatch" style="background:#e8e2d0;"></span><span class="cw-name">Beach</span></div>
+              <span class="cw-idx mono">02</span>
+            </button>
+            <button class="colorway-btn" data-variant="Street">
+              <div class="cw-left"><span class="cw-swatch" style="background:#b3341f;"></span><span class="cw-name">Street</span></div>
+              <span class="cw-idx mono">03</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="collection" id="collection">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div>
+          <div class="section-eyebrow">— The Collection</div>
+          <h2 class="section-title">Same engineering. Three different streets.</h2>
+        </div>
+        <p class="section-note">Available now, while the FW26 run lasts.</p>
+      </div>
+    </div>
+    <div class="collection-grid">
+      <div class="collection-card reveal">
+        <img src="https://images.pexels.com/photos/9537431/pexels-photo-9537431.jpeg?auto=compress&cs=tinysrgb&w=1200" alt="Midnight colorway, dark studio shot">
+        <div class="collection-meta"><h4>Midnight</h4><span class="mono">$210</span></div>
+      </div>
+      <div class="collection-card reveal">
+        <img src="https://images.pexels.com/photos/8859079/pexels-photo-8859079.jpeg?auto=compress&cs=tinysrgb&w=1200" alt="Beach colorway, light neutral tone">
+        <div class="collection-meta"><h4>Beach</h4><span class="mono">$210</span></div>
+      </div>
+      <div class="collection-card reveal">
+        <img src="https://images.pexels.com/photos/786003/pexels-photo-786003.jpeg?auto=compress&cs=tinysrgb&w=1200" alt="Street colorway, red against graffiti wall">
+        <div class="collection-meta"><h4>Street</h4><span class="mono">$210</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="quote-section">
+    <div class="wrap">
+      <p class="quote" id="quote-text">"The best gear disappears. You stop noticing the shoe and start noticing the pace."</p>
+      <div class="quote-attr">— Design Notes, VELOCE Lab</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="cta reveal">
+      <h2>Ready to move at a different speed?</h2>
+      <a href="#collection" class="cta-btn">Shop the Collection →</a>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="footer-top">
+    <div class="logo">VEL<span style="color:var(--accent);">O</span>CE</div>
+    <div class="footer-cols">
+      <div class="footer-col">
+        <h5>Shop</h5>
+        <a href="#">Midnight</a><a href="#">Beach</a><a href="#">Street</a>
+      </div>
+      <div class="footer-col">
+        <h5>Company</h5>
+        <a href="#">Technology</a><a href="#">About</a><a href="#">Journal</a>
+      </div>
+      <div class="footer-col">
+        <h5>Support</h5>
+        <a href="#">Sizing</a><a href="#">Shipping</a><a href="#">Contact</a>
+      </div>
+    </div>
+  </div>
+  <div class="footer-bottom mono">
+    <span>© 2026 VELOCE LAB — ALL RIGHTS RESERVED</span>
+    <span>MODEL — MATERIALSVARIANTSSHOE / KHR_MATERIALS_VARIANTS</span>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.165.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.165.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import Lenis from "https://cdn.jsdelivr.net/npm/lenis@1.3.25/+esm";
+
+gsap.registerPlugin(ScrollTrigger);
+
+/* ================= LENIS + GSAP SYNC ================= */
+const lenis = new Lenis({ lerp: 0.08 });
+lenis.on('scroll', ScrollTrigger.update);
+gsap.ticker.add((t) => lenis.raf(t * 1000));
+gsap.ticker.lagSmoothing(0);
+
+/* ================= PRELOADER TEXT REVEAL (page enter) ================= */
+gsap.utils.toArray('.hero h1 .line span').forEach((el, i) => {
+  gsap.to(el, { y: '0%', duration: 1.1, delay: 0.3 + i * 0.12, ease: 'power4.out' });
+});
+gsap.to('.hero-eyebrow', { opacity: 1, duration: 1, delay: 0.2 });
+gsap.from('.hero-sub', { opacity: 0, y: 24, duration: 1, delay: 0.9, ease: 'power3.out' });
+
+/* ================= GENERIC REVEALS ================= */
+gsap.utils.toArray('.reveal').forEach((el) => {
+  gsap.to(el, {
+    opacity: 1, y: 0, duration: 1, ease: 'power3.out',
+    scrollTrigger: { trigger: el, start: 'top 88%' }
+  });
+});
+
+/* ================= STAT COUNTERS ================= */
+gsap.utils.toArray('.stat-num').forEach((el) => {
+  const raw = el.textContent;
+  const num = parseFloat(raw);
+  const unitEl = el.querySelector('.unit');
+  const unitText = unitEl ? unitEl.outerHTML : '';
+  const obj = { val: 0 };
+  gsap.to(obj, {
+    val: num, duration: 1.6, ease: 'power2.out', delay: 1.1,
+    onUpdate: () => { el.innerHTML = (Number.isInteger(num) ? Math.round(obj.val) : obj.val.toFixed(0)) + unitText; }
+  });
+});
+
+/* ================= WORD-BY-WORD QUOTE ================= */
+const quoteEl = document.getElementById('quote-text');
+quoteEl.innerHTML = quoteEl.textContent.split(' ').map(w => `<span class="w">${w}</span>`).join(' ');
+gsap.utils.toArray('.quote .w').forEach((w, i) => {
+  gsap.to(w, {
+    opacity: 1, duration: 0.05,
+    scrollTrigger: {
+      trigger: '.quote-section', start: 'top 70%', end: 'bottom 40%',
+      scrub: true
+    },
+    delay: i * 0.01
+  });
+});
+gsap.to('.quote .w', {
+  opacity: 1, stagger: 0.03,
+  scrollTrigger: { trigger: '.quote-section', start: 'top 75%', end: 'top 25%', scrub: 0.5 }
+});
+
+/* ================= TECH SCROLLYTELLING STEPS ================= */
+const steps = gsap.utils.toArray('.tech-step');
+const bars = gsap.utils.toArray('.tech-progress .bar i');
+ScrollTrigger.create({
+  trigger: '.tech-pin', start: 'top top', end: 'bottom bottom', scrub: true,
+  onUpdate: (self) => {
+    const idx = Math.min(steps.length - 1, Math.floor(self.progress * steps.length));
+    steps.forEach((s, i) => s.classList.toggle('active', i === idx));
+    bars.forEach((b, i) => {
+      if (i < idx) b.style.width = '100%';
+      else if (i === idx) b.style.width = ((self.progress * steps.length - idx) * 100) + '%';
+      else b.style.width = '0%';
+    });
+    techProgress = self.progress;
+  }
+});
+
+/* ================= THREE.JS SCENE ================= */
+const canvas = document.getElementById('shoe-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(0, 0.3, 3.4);
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x0a0a0a, 1.1);
+scene.add(hemi);
+const key = new THREE.DirectionalLight(0xffffff, 2.6);
+key.position.set(3, 4, 4);
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xbaff29, 1.4);
+rim.position.set(-4, 1, -3);
+scene.add(rim);
+const fill = new THREE.DirectionalLight(0x88aaff, 0.5);
+fill.position.set(-2, -1, 3);
+scene.add(fill);
+
+const modelGroup = new THREE.Group();
+scene.add(modelGroup);
+
+let shoeRoot = null;
+let variantsExtension = null;
+let variantNames = [];
+let currentVariant = 0;
+let particles;
+
+/* ---- accent particles ---- */
+(function buildParticles() {
+  const count = 140;
+  const geo = new THREE.BufferGeometry();
+  const positions = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    positions[i * 3] = (Math.random() - 0.5) * 8;
+    positions[i * 3 + 1] = (Math.random() - 0.5) * 5;
+    positions[i * 3 + 2] = (Math.random() - 0.5) * 6;
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const mat = new THREE.PointsMaterial({ color: 0xbaff29, size: 0.012, transparent: true, opacity: 0.5 });
+  particles = new THREE.Points(geo, mat);
+  scene.add(particles);
+})();
+
+/* ---- preloader ---- */
+const preEl = document.getElementById('preloader');
+const preFill = document.getElementById('pre-fill');
+const prePct = document.getElementById('pre-pct');
+
+const loader = new GLTFLoader();
+const MODEL_URL = 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/MaterialsVariantsShoe/glTF-Binary/MaterialsVariantsShoe.glb';
+
+loader.load(
+  MODEL_URL,
+  (gltf) => {
+    shoeRoot = gltf.scene;
+
+    const box = new THREE.Box3().setFromObject(shoeRoot);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    const center = new THREE.Vector3();
+    box.getCenter(center);
+    const scale = 1.7 / Math.max(size.x, size.y, size.z);
+    shoeRoot.scale.setScalar(scale);
+    shoeRoot.position.sub(center.multiplyScalar(scale));
+    shoeRoot.rotation.y = Math.PI * 0.35;
+
+    modelGroup.add(shoeRoot);
+
+    if (gltf.userData.gltfExtensions && gltf.userData.gltfExtensions.KHR_materials_variants) {
+      variantsExtension = gltf.userData.gltfExtensions.KHR_materials_variants;
+      variantNames = variantsExtension.variants.map(v => v.name);
+    }
+    gltfParserRef = gltf.parser;
+
+    canvas.classList.add('ready');
+    gsap.to(preEl, {
+      opacity: 0, duration: 0.9, delay: 0.3, onComplete: () => preEl.classList.add('hidden')
+    });
+    initColorwayButtons();
+  },
+  (xhr) => {
+    if (xhr.total) {
+      const pct = Math.min(100, Math.round((xhr.loaded / xhr.total) * 100));
+      preFill.style.width = pct + '%';
+      prePct.textContent = 'LOADING MODEL — ' + pct + '%';
+    }
+  },
+  (err) => {
+    prePct.textContent = 'MODEL UNAVAILABLE — CONTINUING';
+    setTimeout(() => {
+      gsap.to(preEl, { opacity: 0, duration: 0.6, onComplete: () => preEl.classList.add('hidden') });
+    }, 900);
+    console.error('glTF load error', err);
+  }
+);
+
+/* ---- material-variant switching (spec-compliant KHR_materials_variants) ---- */
+function selectVariant(name) {
+  if (!shoeRoot) return;
+  const index = variantNames.indexOf(name);
+  if (index === -1) return;
+  currentVariant = index;
+
+  shoeRoot.traverse((obj) => {
+    if (!obj.isMesh || !obj.userData.gltfExtensions) return;
+    const meshVariantDef = obj.userData.gltfExtensions.KHR_materials_variants;
+    if (!meshVariantDef) return;
+
+    if (!obj.userData.originalMaterial) obj.userData.originalMaterial = obj.material;
+
+    const mapping = meshVariantDef.mappings.find(m => m.variants.includes(index));
+    if (mapping) {
+      if (!obj.userData.gltfParsedMaterials) obj.userData.gltfParsedMaterials = {};
+      const cacheKey = mapping.material;
+      if (obj.userData.gltfParsedMaterials[cacheKey]) {
+        obj.material = obj.userData.gltfParsedMaterials[cacheKey];
+      } else {
+        gltfParserRef.getDependency('material', mapping.material).then((mat) => {
+          obj.userData.gltfParsedMaterials[cacheKey] = mat;
+          obj.material = mat;
+        });
+      }
+    } else {
+      obj.material = obj.userData.originalMaterial;
+    }
+  });
+}
+
+let gltfParserRef = null;
+
+function initColorwayButtons() {
+  const buttons = document.querySelectorAll('.colorway-btn');
+  buttons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      buttons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectVariant(btn.dataset.variant);
+      gsap.fromTo(modelGroup.rotation, { y: modelGroup.rotation.y }, { y: modelGroup.rotation.y + Math.PI * 2, duration: 1.1, ease: 'power2.inOut' });
+    });
+  });
+}
+
+/* ================= INTERACTION: drag / idle float / parallax ================= */
+let isDragging = false, prevX = 0, prevY = 0, velX = 0, velY = 0;
+let targetRotY = 0, targetRotX = 0;
+let mouseX = 0, mouseY = 0;
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (!canvas.classList.contains('interactive')) return;
+  isDragging = true;
+  canvas.classList.add('dragging');
+  prevX = e.clientX; prevY = e.clientY;
+});
+window.addEventListener('pointermove', (e) => {
+  mouseX = (e.clientX / window.innerWidth) - 0.5;
+  mouseY = (e.clientY / window.innerHeight) - 0.5;
+  if (!isDragging) return;
+  const dx = e.clientX - prevX, dy = e.clientY - prevY;
+  velX = dx * 0.008; velY = dy * 0.008;
+  targetRotY += velX;
+  targetRotX += velY;
+  prevX = e.clientX; prevY = e.clientY;
+});
+window.addEventListener('pointerup', () => { isDragging = false; canvas.classList.remove('dragging'); });
+
+/* ================= SCROLL-DRIVEN TRAVEL (hero -> tech -> configurator) ================= */
+let techProgress = 0;
+let scrollTravelProgress = 0;
+let pageScrollProgress = 0;
+
+ScrollTrigger.create({
+  trigger: '.hero', start: 'top top', endTrigger: '.configurator', end: 'bottom bottom', scrub: true,
+  onUpdate: (self) => { scrollTravelProgress = self.progress; }
+});
+
+/* continuous scroll-driven rotation across the entire page */
+ScrollTrigger.create({
+  trigger: document.body, start: 'top top', end: 'bottom bottom', scrub: true,
+  onUpdate: (self) => { pageScrollProgress = self.progress; }
+});
+
+ScrollTrigger.create({
+  trigger: '.configurator', start: 'top 60%', end: 'top 20%',
+  onEnter: () => canvas.classList.add('interactive'),
+  onLeaveBack: () => canvas.classList.remove('interactive'),
+});
+
+/* ================= RENDER LOOP ================= */
+const clock = new THREE.Clock();
+function animate() {
+  const t = clock.getElapsedTime();
+
+  if (particles) particles.rotation.y = t * 0.02;
+
+  if (shoeRoot) {
+    // subtle idle bob only — rotation now comes from scroll position
+    const idleY = Math.sin(t * 0.6) * 0.04;
+
+    // scroll-mapped travel: 0 = hero (angled, right), 0.66 = tech (flat, center), 1 = configurator (settled)
+    const p = scrollTravelProgress;
+    const posX = THREE.MathUtils.lerp(0.9, 0, Math.min(1, p / 0.66));
+    const posY = idleY + THREE.MathUtils.lerp(-0.1, 0.05, p);
+    const scaleV = THREE.MathUtils.lerp(0.85, 1.15, p);
+
+    // continuous rotation driven by how far the user has scrolled down the whole page
+    const baseRotY = 0.6 + pageScrollProgress * Math.PI * 2;
+
+    modelGroup.position.x += (posX - modelGroup.position.x) * 0.06;
+    modelGroup.position.y += (posY - modelGroup.position.y) * 0.06;
+    modelGroup.scale.setScalar(modelGroup.scale.x + (scaleV - modelGroup.scale.x) * 0.06);
+
+    if (canvas.classList.contains('interactive')) {
+      // damped drag rotation with inertia — dragging overrides scroll rotation while active
+      modelGroup.rotation.y += (targetRotY - modelGroup.rotation.y) * 0.12;
+      modelGroup.rotation.x += (targetRotX - modelGroup.rotation.x) * 0.12;
+      if (!isDragging) {
+        targetRotY += velX * 0.94; velX *= 0.94; velY *= 0.94;
+        // once drag momentum settles, ease back into scroll-driven rotation
+        if (Math.abs(velX) < 0.0005) targetRotY += (baseRotY - targetRotY) * 0.02;
+      }
+      modelGroup.rotation.x = THREE.MathUtils.clamp(modelGroup.rotation.x, -0.4, 0.4);
+      // mouse parallax tilt
+      camera.position.x += (mouseX * 0.5 - camera.position.x) * 0.04;
+      camera.position.y += (0.3 - mouseY * 0.3 - camera.position.y) * 0.04;
+      camera.lookAt(0, 0, 0);
+    } else {
+      modelGroup.rotation.y += (baseRotY - modelGroup.rotation.y) * 0.08;
+      camera.position.x += (0 - camera.position.x) * 0.04;
+      camera.position.y += (0.3 - camera.position.y) * 0.04;
+      camera.lookAt(0, 0, 0);
+    }
+  }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+ScrollTrigger.refresh();
+</script>
+</body>
+</html>
